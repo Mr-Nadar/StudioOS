@@ -2,7 +2,6 @@ const express = require("express");
 const EventController = require("../controllers/eventController");
 
 const router = express.Router();
-
 // GET /api/events/stats - Get event statistics
 router.get("/stats", EventController.getEventStats);
 

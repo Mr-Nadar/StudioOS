@@ -23,9 +23,9 @@ export default function Events() {
     eventDate: new Date().toISOString().split("T")[0],
     startTime: "09:00",
     endTime: "17:00",
-    location: "",
-    description: "",
-    assignedTo: "",
+    venue: "",
+    mapsLink: "",
+    assignedTeam: "",
     status: "Scheduled",
     notes: "",
   });
@@ -53,7 +53,7 @@ export default function Events() {
         );
       }
 
-      setEvents(response.data || []);
+      setEvents(response.data?.data || []);
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -65,7 +65,7 @@ export default function Events() {
   const fetchStats = async () => {
     try {
       const response = await EventService.getEventStats(projectId || null);
-      setStats(response.data);
+      setStats(response.data?.data || {});
     } catch (err) {
       console.error("Error fetching stats:", err);
     }
@@ -81,7 +81,7 @@ export default function Events() {
     try {
       setLoading(true);
       const response = await EventService.searchEvents(searchTerm, projectId || null);
-      setEvents(response.data || []);
+      setEvents(response.data?.data || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -127,19 +127,19 @@ export default function Events() {
 
   const handleEdit = (event) => {
     setFormData({
-      projectId: event.projectId,
+      projectId: event.projectId?._id || event.projectId,
       eventName: event.eventName,
       eventType: event.eventType,
       eventDate: event.eventDate,
       startTime: event.startTime,
       endTime: event.endTime,
-      location: event.location,
-      description: event.description,
-      assignedTo: event.assignedTo,
+      venue: event.venue,
+      mapsLink: event.mapsLink,
+      assignedTeam: event.assignedTeam,
       status: event.status,
       notes: event.notes,
     });
-    setEditingId(event.id);
+    setEditingId(event._id || event.id);
     setShowForm(true);
   };
 
@@ -162,9 +162,9 @@ export default function Events() {
       eventDate: new Date().toISOString().split("T")[0],
       startTime: "09:00",
       endTime: "17:00",
-      location: "",
-      description: "",
-      assignedTo: "",
+      venue: "",
+      mapsLink: "",
+      assignedTeam: "",
       status: "Scheduled",
       notes: "",
     });
@@ -197,8 +197,6 @@ export default function Events() {
         return "bg-green-600/20 text-green-400";
       case "Scheduled":
         return "bg-blue-600/20 text-blue-400";
-      case "In Progress":
-        return "bg-yellow-600/20 text-yellow-400";
       case "Cancelled":
         return "bg-red-600/20 text-red-400";
       default:
@@ -251,7 +249,7 @@ export default function Events() {
         <form onSubmit={handleSearch} className="flex flex-1 flex-wrap gap-2">
           <input
             type="text"
-            placeholder="Search events, locations..."
+            placeholder="Search events, venues..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="min-w-[220px] flex-1 rounded-lg border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-blue-600"
@@ -270,7 +268,6 @@ export default function Events() {
         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-blue-600">
           <option value="all">All Status</option>
           <option value="Scheduled">Scheduled</option>
-          <option value="In Progress">In Progress</option>
           <option value="Completed">Completed</option>
           <option value="Cancelled">Cancelled</option>
         </select>
@@ -319,26 +316,21 @@ export default function Events() {
                 <input type="time" name="endTime" value={formData.endTime} onChange={handleInputChange} className="w-full rounded-lg border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-600" />
               </div>
               <div>
-                <label className="mb-2 block text-sm text-gray-400">Location</label>
-                <input type="text" name="location" value={formData.location} onChange={handleInputChange} placeholder="Event location" className="w-full rounded-lg border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-600" />
+                <label className="mb-2 block text-sm text-gray-400">Venue</label>
+                <input type="text" name="venue" value={formData.venue} onChange={handleInputChange} placeholder="Event venue" className="w-full rounded-lg border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-600" />
               </div>
               <div>
-                <label className="mb-2 block text-sm text-gray-400">Assigned To</label>
-                <input type="text" name="assignedTo" value={formData.assignedTo} onChange={handleInputChange} placeholder="Team member name" className="w-full rounded-lg border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-600" />
+                <label className="mb-2 block text-sm text-gray-400">Maps Link</label>
+                <input type="text" name="mapsLink" value={formData.mapsLink} onChange={handleInputChange} placeholder="Google Maps / location link" className="w-full rounded-lg border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-600" />
               </div>
               <div>
                 <label className="mb-2 block text-sm text-gray-400">Status</label>
                 <select name="status" value={formData.status} onChange={handleInputChange} className="w-full rounded-lg border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-600">
                   <option>Scheduled</option>
-                  <option>In Progress</option>
                   <option>Completed</option>
                   <option>Cancelled</option>
                 </select>
               </div>
-            </div>
-            <div>
-              <label className="mb-2 block text-sm text-gray-400">Description</label>
-              <textarea name="description" value={formData.description} onChange={handleInputChange} placeholder="Event description" className="h-20 w-full rounded-lg border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-600" />
             </div>
             <div>
               <label className="mb-2 block text-sm text-gray-400">Notes</label>
@@ -368,7 +360,7 @@ export default function Events() {
                 <tr>
                   <th className="px-3 py-3">Event</th>
                   <th className="px-3 py-3">Date</th>
-                  <th className="px-3 py-3">Location</th>
+                  <th className="px-3 py-3">Venue</th>
                   <th className="px-3 py-3">Status</th>
                   <th className="px-3 py-3">Actions</th>
                 </tr>
@@ -376,7 +368,7 @@ export default function Events() {
               <tbody className="divide-y divide-slate-800">
                 {events.length > 0 ? (
                   events.map((event) => (
-                    <tr key={event.id} className="hover:bg-slate-800/50">
+                    <tr key={event._id || event.id} className="hover:bg-slate-800/50">
                       <td className="px-3 py-4">
                         <p className="font-medium text-white">{event.eventName}</p>
                         <p className="text-sm text-gray-400">{event.eventType}</p>
@@ -385,7 +377,7 @@ export default function Events() {
                         <div className="flex items-center gap-2"><Clock size={14} />{event.eventDate}</div>
                       </td>
                       <td className="px-3 py-4 text-gray-300">
-                        <div className="flex items-center gap-2"><MapPin size={14} />{event.location || "-"}</div>
+                        <div className="flex items-center gap-2"><MapPin size={14} />{event.venue || "-"}</div>
                       </td>
                       <td className="px-3 py-4">
                         <span className={`rounded-full px-3 py-1 text-sm ${getStatusColor(event.status)}`}>{event.status}</span>
@@ -393,7 +385,7 @@ export default function Events() {
                       <td className="px-3 py-4">
                         <div className="flex gap-3">
                           <button onClick={() => handleEdit(event)} className="text-blue-400 transition hover:text-blue-300" title="Edit"><Edit2 size={16} /></button>
-                          <button onClick={() => handleDelete(event.id)} className="text-red-400 transition hover:text-red-300" title="Delete"><Trash2 size={16} /></button>
+                          <button onClick={() => handleDelete(event._id || event.id)} className="text-red-400 transition hover:text-red-300" title="Delete"><Trash2 size={16} /></button>
                         </div>
                       </td>
                     </tr>
@@ -415,7 +407,7 @@ export default function Events() {
             <div className="space-y-3">
               {upcomingEvents.length > 0 ? (
                 upcomingEvents.map((event) => (
-                  <div key={event.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                  <div key={event._id || event.id} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="font-medium text-white">{event.eventName}</p>
@@ -423,6 +415,7 @@ export default function Events() {
                       </div>
                       <span className="text-sm font-semibold text-blue-400">{event.eventDate}</span>
                     </div>
+                    <p className="mt-2 text-sm text-gray-400">{event.venue || "Venue not set"}</p>
                   </div>
                 ))
               ) : (

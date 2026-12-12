@@ -11,6 +11,9 @@ import Calendar from "../pages/Calendar/Index";
 import Reports from "../pages/Reports/Index";
 import Settings from "../pages/Settings/Index";
 import ProjectDetails from "../pages/ProjectDetails/Index";
+import Tasks from "../pages/Tasks/Index";
+import Team from "../pages/Team/Index";
+import Finance from "../pages/Finance/Index";
 
 export default function AppRoutes() {
   return (
@@ -26,6 +29,10 @@ export default function AppRoutes() {
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/tasks" element={<Tasks />} />
+        <Route path="/team" element={<Team />} />
+        <Route path="/finance" element={<Finance />} />
+        <Route path="*" element={<Dashboard />} />
       </Route>
     </Routes>
   );

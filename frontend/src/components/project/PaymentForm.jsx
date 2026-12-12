@@ -1,125 +1,53 @@
 import { useState } from "react";
-import { addPayment } from "../../services/projectService";
+import Input from "../ui/Input";
+import PaymentService from "../../services/paymentService";
+import { PAYMENT_MODES } from "../../services/expenseService";
+import { todayStr, errorMessage, inr } from "../../utils/format";
 
-export default function PaymentForm({ projectId, onSuccess }) {
+/** Inline form to record a client payment against one project. */
+export default function PaymentForm({ projectId, balance, onSuccess, onCancel }) {
+  const [form, setForm] = useState({
+    amount: balance > 0 ? balance : "",
+    paymentDate: todayStr(),
+    paymentMode: "UPI",
+    referenceNumber: "",
+    remarks: "",
+  });
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-    const [amount, setAmount] = useState("");
+  const set = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
-    const [paymentMode, setPaymentMode] = useState("Cash");
-
-    const [paymentDate, setPaymentDate] = useState("");
-
-    const [remarks, setRemarks] = useState("");
-
-    async function savePayment(e) {
-
-        e.preventDefault();
-
-        await addPayment({
-
-            projectId,
-
-            amount,
-
-            paymentMode,
-
-            paymentDate,
-
-            remarks
-
-        });
-
-        alert("Payment Saved");
-
-        onSuccess();
-
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await PaymentService.createPayment({ ...form, projectId });
+      onSuccess?.();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
     }
+  };
 
-    return (
-
-        <form
-            onSubmit={savePayment}
-            className="bg-slate-900 rounded-2xl p-6 space-y-4"
-        >
-
-            <h2 className="text-2xl font-bold">
-
-                Record Payment
-
-            </h2>
-
-            <input
-
-                type="number"
-
-                placeholder="Amount"
-
-                value={amount}
-
-                onChange={(e) => setAmount(e.target.value)}
-
-                className="w-full bg-slate-800 p-3 rounded"
-
-                required
-
-            />
-
-            <input
-
-                type="date"
-
-                value={paymentDate}
-
-                onChange={(e) => setPaymentDate(e.target.value)}
-
-                className="w-full bg-slate-800 p-3 rounded"
-
-                required
-
-            />
-
-            <select
-
-                value={paymentMode}
-
-                onChange={(e) => setPaymentMode(e.target.value)}
-
-                className="w-full bg-slate-800 p-3 rounded"
-
-            >
-
-                <option>Cash</option>
-
-                <option>UPI</option>
-
-                <option>Bank Transfer</option>
-
-                <option>Cheque</option>
-
-            </select>
-
-            <textarea
-
-                placeholder="Remarks"
-
-                value={remarks}
-
-                onChange={(e) => setRemarks(e.target.value)}
-
-                className="w-full bg-slate-800 p-3 rounded"
-
-            />
-
-            <button
-                className="w-full bg-green-600 hover:bg-green-700 py-3 rounded-xl"
-            >
-
-                Save Payment
-
-            </button>
-
-        </form>
-
-    );
-
+  return (
+    <form className="card card-sm" onSubmit={submit} style={{ marginBottom: 20 }}>
+      {error && <div className="form-error">{error}</div>}
+      <div className="form-grid" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+        <Input type="number" min="1" step="any" label={`Amount * ${balance > 0 ? `(balance ${inr(balance)})` : ""}`}
+          name="amount" value={form.amount} onChange={set} required autoFocus />
+        <Input type="date" label="Date *" name="paymentDate" value={form.paymentDate} onChange={set} required />
+        <Input as="select" label="Mode" name="paymentMode" value={form.paymentMode} onChange={set}>
+          {PAYMENT_MODES.map((m) => <option key={m}>{m}</option>)}
+        </Input>
+        <Input label="Reference / UTR" name="referenceNumber" value={form.referenceNumber} onChange={set} />
+        <Input className="full" label="Remarks" name="remarks" value={form.remarks} onChange={set} span={2} />
+      </div>
+      <div className="form-actions">
+        {onCancel && <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>}
+        <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? "Saving…" : "Save payment"}</button>
+      </div>
+    </form>
+  );
 }

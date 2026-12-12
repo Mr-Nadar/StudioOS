@@ -175,8 +175,8 @@ export default function Projects() {
               {[
                 { label:"Project Name *",  name:"projectName",  type:"text",   ph:"e.g., Sarah's Wedding" },
                 { label:"Client Name *",   name:"clientName",   type:"text",   ph:"Client full name" },
-                { label:"Phone",           name:"phone",        type:"tel",    ph:"Phone number" },
-                { label:"Email",           name:"email",        type:"email",  ph:"Email address" },
+                { label:"Phone *",         name:"phone",        type:"tel",    ph:"Phone number" },
+                { label:"Email *",         name:"email",        type:"email",  ph:"Email address" },
                 { label:"Location / Venue",name:"location",     type:"text",   ph:"Venue or location" },
                 { label:"Address",         name:"address",      type:"text",   ph:"Address" },
                 { label:"Start Date",      name:"startDate",    type:"date",   ph:"" },
@@ -186,7 +186,16 @@ export default function Projects() {
               ].map(({ label, name, type, ph }) => (
                 <div key={name} className="form-group">
                   <label className="form-label">{label}</label>
-                  <input className="form-input" type={type} name={name} value={formData[name]} onChange={handleInputChange} placeholder={ph} />
+                  <input
+                    className="form-input"
+                    type={type}
+                    name={name}
+                    value={formData[name]}
+                    onChange={handleInputChange}
+                    placeholder={ph}
+                    required={name === "projectName" || name === "clientName" || name === "phone" || name === "email" || name === "totalAmount"}
+                    min={name === "totalAmount" ? 0 : undefined}
+                  />
                 </div>
               ))}
               <div className="form-group">

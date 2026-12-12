@@ -3,7 +3,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   Phone,
-  Mail,
   MapPin,
   Clock,
   Wallet,
@@ -13,19 +12,24 @@ import {
   Package,
   FileText,
   MessageSquare,
+  Plus,
+  Receipt,
 } from "lucide-react";
+import TaskBoard from "../../components/tasks/TaskBoard";
+import PaymentForm from "../../components/project/PaymentForm";
+import ExpenseService from "../../services/expenseService";
+import TaskService, { EDITING_TYPES } from "../../services/taskService";
+import { inr, formatDate, errorMessage } from "../../utils/format";
 import ProjectService from "../../services/projectService";
-import PaymentService from "../../services/paymentService";
-import EventService from "../../services/eventService";
 
 const tabs = [
   { key: "overview", label: "Overview" },
   { key: "events", label: "Events" },
   { key: "payments", label: "Payments" },
-  { key: "team", label: "Team" },
+  { key: "team", label: "Team & Tasks" },
   { key: "editing", label: "Editing" },
   { key: "deliveries", label: "Deliveries" },
-  { key: "files", label: "Files" },
+  { key: "expenses", label: "Expenses" },
   { key: "notes", label: "Notes" },
 ];
 
@@ -35,7 +39,12 @@ export default function ProjectDetails() {
   const [project, setProject] = useState(null);
   const [payments, setPayments] = useState([]);
   const [events, setEvents] = useState([]);
-  const [notes, setNotes] = useState([]);
+  const [notes, setNotes] = useState("");
+  const [notesDraft, setNotesDraft] = useState("");
+  const [notesSaved, setNotesSaved] = useState(false);
+  const [expenses, setExpenses] = useState([]);
+  const [team, setTeam] = useState([]);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState("overview");
@@ -52,12 +61,47 @@ export default function ProjectDetails() {
       setProject(projectData);
       setPayments(projectData.payments || []);
       setEvents(projectData.events || []);
-      setNotes(projectData.notes || []);
+      setNotes(projectData.notes || "");
+      setNotesDraft(projectData.notes || "");
       setError(null);
+      loadExtras();
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadExtras = async () => {
+    try {
+      const [ex, tasks] = await Promise.all([
+        ExpenseService.list({ projectId: id, limit: 500, startDate: "", endDate: "" }),
+        TaskService.list({ projectId: id }),
+      ]);
+      setExpenses(ex.data || []);
+      // Distinct people working on this project
+      const people = new Map();
+      (tasks.data || []).forEach((t) => {
+        if (!t.assignedTo) return;
+        const p = people.get(t.assignedTo._id) || { ...t.assignedTo, open: 0, total: 0 };
+        p.total += 1;
+        if (t.status !== "Done") p.open += 1;
+        people.set(t.assignedTo._id, p);
+      });
+      setTeam([...people.values()]);
+    } catch (err) {
+      console.error(errorMessage(err));
+    }
+  };
+
+  const saveNotes = async () => {
+    try {
+      await ProjectService.updateProject(id, { ...project, notes: notesDraft });
+      setNotes(notesDraft);
+      setNotesSaved(true);
+      setTimeout(() => setNotesSaved(false), 2000);
+    } catch (err) {
+      alert(errorMessage(err));
     }
   };
 
@@ -66,6 +110,7 @@ export default function ProjectDetails() {
     const advance = Number(project?.advance || 0);
     const balance = Math.max(totalAmount - advance, 0);
     const received = advance;
+    const spent = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
 
     return {
       totalAmount,
@@ -74,9 +119,10 @@ export default function ProjectDetails() {
       balance,
       paymentCount: payments.length,
       eventCount: events.length,
-      noteCount: notes.length,
+      spent,
+      profit: received - spent,
     };
-  }, [project, payments, events, notes]);
+  }, [project, payments, events, expenses]);
 
   if (loading) {
     return (
@@ -168,8 +214,12 @@ export default function ProjectDetails() {
           <p className="mt-2 text-2xl font-semibold text-red-400">₹{summary.balance.toLocaleString()}</p>
         </div>
         <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-          <p className="text-sm text-gray-400">Workspace</p>
-          <p className="mt-2 text-2xl font-semibold">{summary.eventCount + summary.paymentCount + summary.noteCount}</p>
+          <p className="text-sm text-gray-400">Expenses · Profit so far</p>
+          <p className="mt-2 text-2xl font-semibold">
+            <span className="text-orange-400">{inr(summary.spent)}</span>
+            <span className="text-gray-500"> · </span>
+            <span className={summary.profit < 0 ? "text-red-400" : "text-green-400"}>{inr(summary.profit)}</span>
+          </p>
         </div>
       </div>
 
@@ -255,6 +305,14 @@ export default function ProjectDetails() {
                     <span className="text-gray-400">Pending</span>
                     <span className="font-semibold text-red-400">₹{summary.balance.toLocaleString()}</span>
                   </div>
+                  <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+                    <span className="text-gray-400">Project expenses</span>
+                    <span className="font-semibold text-orange-400">{inr(summary.spent)}</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+                    <span className="text-gray-400">Profit (received − expenses)</span>
+                    <span className={`font-semibold ${summary.profit < 0 ? "text-red-400" : "text-green-400"}`}>{inr(summary.profit)}</span>
+                  </div>
                 </div>
               </div>
 
@@ -264,10 +322,17 @@ export default function ProjectDetails() {
                   <h2 className="text-xl font-semibold">Quick Actions</h2>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm text-gray-300">Record Payment</div>
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm text-gray-300">Add Event</div>
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm text-gray-300">Assign Team</div>
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm text-gray-300">Upload File</div>
+                  {[
+                    ["Record Payment", () => { setActiveTab("payments"); setShowPaymentForm(true); }],
+                    ["Assign Tasks to Team", () => setActiveTab("team")],
+                    ["Editing Pipeline", () => setActiveTab("editing")],
+                    ["Add Event", () => navigate("/events")],
+                  ].map(([label, onClick]) => (
+                    <button key={label} onClick={onClick}
+                      className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-left text-sm text-gray-300 transition hover:border-blue-500/40 hover:text-white">
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -283,7 +348,7 @@ export default function ProjectDetails() {
             {events.length > 0 ? (
               <div className="space-y-4">
                 {events.map((event) => (
-                  <div key={event.id} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-6">
+                  <div key={event._id || event.id} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-6">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <p className="text-lg font-semibold text-white">{event.eventName}</p>
@@ -319,12 +384,27 @@ export default function ProjectDetails() {
           <div className="p-8">
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-semibold">Payment History</h2>
-              <span className="text-sm text-gray-400">{payments.length} payment(s)</span>
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-gray-400">{payments.length} payment(s)</span>
+                {!showPaymentForm && (
+                  <button className="btn btn-primary btn-sm" onClick={() => setShowPaymentForm(true)}>
+                    <Plus size={13} /> Record payment
+                  </button>
+                )}
+              </div>
             </div>
+            {showPaymentForm && (
+              <PaymentForm
+                projectId={id}
+                balance={summary.balance}
+                onCancel={() => setShowPaymentForm(false)}
+                onSuccess={() => { setShowPaymentForm(false); loadProjectData(); }}
+              />
+            )}
             {payments.length > 0 ? (
               <div className="space-y-4">
                 {payments.map((payment) => (
-                  <div key={payment.id} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-6">
+                  <div key={payment._id || payment.id} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-6">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <p className="text-lg font-semibold text-white">₹{Number(payment.amount).toLocaleString()}</p>
@@ -349,49 +429,83 @@ export default function ProjectDetails() {
 
         {activeTab === "team" && (
           <div className="p-8">
-            <div className="mb-6 flex items-center gap-3">
+            <div className="mb-4 flex items-center gap-3">
               <Users size={18} className="text-blue-400" />
-              <h2 className="text-xl font-semibold">Assigned Team</h2>
+              <h2 className="text-xl font-semibold">Team & Tasks</h2>
             </div>
-            <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-8 text-center text-gray-400">
-              Team assignment workflow is ready for the next phase of StudioOS expansion.
-            </div>
+            {team.length > 0 && (
+              <div className="mb-6 flex flex-wrap gap-3">
+                {team.map((m) => (
+                  <div key={m._id} className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-2">
+                    <div className="avatar" style={{ width: 30, height: 30, fontSize: 12 }}>{m.name[0]}</div>
+                    <div>
+                      <div className="text-sm font-semibold">{m.name}</div>
+                      <div className="text-xs text-gray-400">{m.role} · {m.open} open / {m.total} tasks</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <TaskBoard projectId={id} onChange={loadExtras}
+              emptyHint="Assign shoots, editing and delivery tasks to your team." />
           </div>
         )}
 
         {activeTab === "editing" && (
           <div className="p-8">
-            <div className="mb-6 flex items-center gap-3">
+            <div className="mb-4 flex items-center gap-3">
               <Film size={18} className="text-purple-400" />
               <h2 className="text-xl font-semibold">Editing Pipeline</h2>
             </div>
-            <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-8 text-center text-gray-400">
-              Editing tasks and delivery tracking can be linked to this workspace as the module grows.
-            </div>
+            <TaskBoard projectId={id} types={EDITING_TYPES} onChange={loadExtras}
+              emptyHint="Add photo/video editing or album design tasks with deadlines." />
           </div>
         )}
 
         {activeTab === "deliveries" && (
           <div className="p-8">
-            <div className="mb-6 flex items-center gap-3">
+            <div className="mb-4 flex items-center gap-3">
               <Package size={18} className="text-green-400" />
               <h2 className="text-xl font-semibold">Deliveries</h2>
             </div>
-            <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-8 text-center text-gray-400">
-              Delivery milestones and client approvals will be managed here.
-            </div>
+            <TaskBoard projectId={id} types={["Delivery"]} onChange={loadExtras}
+              emptyHint="Track what goes to the client and by when — online gallery, film, printed album." />
           </div>
         )}
 
-        {activeTab === "files" && (
+        {activeTab === "expenses" && (
           <div className="p-8">
-            <div className="mb-6 flex items-center gap-3">
-              <FileText size={18} className="text-yellow-400" />
-              <h2 className="text-xl font-semibold">Files & Assets</h2>
+            <div className="mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Receipt size={18} className="text-orange-400" />
+                <h2 className="text-xl font-semibold">Project Expenses</h2>
+              </div>
+              <span className="text-sm text-gray-400">
+                {inr(summary.spent)} total · add from <button className="text-blue" onClick={() => navigate("/finance")}>Finance</button>
+              </span>
             </div>
-            <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-8 text-center text-gray-400">
-              File metadata and future cloud-storage integration can be added here.
-            </div>
+            {expenses.length > 0 ? (
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Paid to</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
+                  <tbody>
+                    {expenses.map((e) => (
+                      <tr key={e._id}>
+                        <td>{formatDate(e.expenseDate)}</td>
+                        <td>{e.title}</td>
+                        <td><span className="badge badge-gray">{e.category}</span></td>
+                        <td>{e.employeeId?.name || e.vendor || "—"}</td>
+                        <td style={{ textAlign: "right", fontWeight: 600 }}>{inr(e.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-8 text-center text-gray-400">
+                No expenses linked to this project. Record travel, printing or freelancer costs on the Finance page and link them here to see true profit.
+              </div>
+            )}
           </div>
         )}
 
@@ -399,21 +513,19 @@ export default function ProjectDetails() {
           <div className="p-8">
             <div className="mb-6 flex items-center gap-3">
               <MessageSquare size={18} className="text-cyan-400" />
-              <h2 className="text-xl font-semibold">Notes & Timeline</h2>
+              <h2 className="text-xl font-semibold">Notes</h2>
             </div>
-            {notes.length > 0 ? (
-              <div className="space-y-4">
-                {notes.map((note) => (
-                  <div key={note.id} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-5 text-sm text-gray-300">
-                    <p>{note.noteText || note.description || "Project note"}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-8 text-center text-gray-400">
-                No notes or timeline entries available yet.
-              </div>
-            )}
+            <textarea
+              className="form-textarea"
+              style={{ minHeight: 220 }}
+              value={notesDraft}
+              onChange={(e) => setNotesDraft(e.target.value)}
+              placeholder="Client preferences, shot list, gallery / drive links, album selections…"
+            />
+            <div className="mt-3 flex items-center gap-3">
+              <button className="btn btn-primary" disabled={notesDraft === notes} onClick={saveNotes}>Save notes</button>
+              {notesSaved && <span className="text-sm text-green-400">Saved ✓</span>}
+            </div>
           </div>
         )}
       </div>

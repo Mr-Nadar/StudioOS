@@ -95,23 +95,27 @@ class PaymentModel {
       paymentData;
 
     const Project = mongoose.model("Project");
+    const numericAmount = Number(amount);
+
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      throw new Error("Amount must be greater than 0");
+    }
+
+    const project = await Project.findById(projectId);
+    if (!project) {
+      throw new Error("Project not found");
+    }
 
     const payment = await new Payment({
-      projectId, amount, paymentDate,
+      projectId, amount: numericAmount, paymentDate,
       paymentMode: paymentMode || "Cash",
       remarks:     remarks     || "",
       referenceNumber: referenceNumber || "",
     }).save();
 
-    // Update project advance and recalculate balance
-    await Project.findByIdAndUpdate(projectId, [
-      {
-        $set: {
-          advance: { $add: ["$advance", amount] },
-          balance: { $subtract: ["$totalAmount", { $add: ["$advance", amount] }] },
-        },
-      },
-    ]);
+    project.advance = Number(project.advance || 0) + numericAmount;
+    project.balance = Math.max(Number(project.totalAmount || 0) - project.advance, 0);
+    await project.save();
 
     return payment;
   }
@@ -127,25 +131,26 @@ class PaymentModel {
     const oldPayment = await Payment.findById(id);
     if (!oldPayment) return null;
 
-    const amountDifference = amount - oldPayment.amount;
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      throw new Error("Amount must be greater than 0");
+    }
+
+    const amountDifference = numericAmount - Number(oldPayment.amount || 0);
 
     const updated = await Payment.findByIdAndUpdate(
       id,
-      { amount, paymentDate, paymentMode, remarks, referenceNumber },
-      { new: true, runValidators: true }
+      { amount: numericAmount, paymentDate, paymentMode, remarks, referenceNumber },
+      { returnDocument: "after", runValidators: true }
     );
 
     if (amountDifference !== 0) {
-      await Project.findByIdAndUpdate(oldPayment.projectId, [
-        {
-          $set: {
-            advance: { $add: ["$advance", amountDifference] },
-            balance: {
-              $subtract: ["$totalAmount", { $add: ["$advance", amountDifference] }],
-            },
-          },
-        },
-      ]);
+      const project = await Project.findById(oldPayment.projectId);
+      if (project) {
+        project.advance = Number(project.advance || 0) + amountDifference;
+        project.balance = Math.max(Number(project.totalAmount || 0) - project.advance, 0);
+        await project.save();
+      }
     }
 
     return updated;
@@ -162,17 +167,12 @@ class PaymentModel {
 
     await Payment.findByIdAndDelete(id);
 
-    // Revert project advance and recalculate balance
-    await Project.findByIdAndUpdate(payment.projectId, [
-      {
-        $set: {
-          advance: { $subtract: ["$advance", payment.amount] },
-          balance: {
-            $subtract: ["$totalAmount", { $subtract: ["$advance", payment.amount] }],
-          },
-        },
-      },
-    ]);
+    const project = await Project.findById(payment.projectId);
+    if (project) {
+      project.advance = Math.max(Number(project.advance || 0) - Number(payment.amount || 0), 0);
+      project.balance = Math.max(Number(project.totalAmount || 0) - project.advance, 0);
+      await project.save();
+    }
 
     return { success: true };
   }

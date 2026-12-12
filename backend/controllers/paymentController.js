@@ -104,14 +104,16 @@ class PaymentController {
       const { projectId, amount, paymentDate, paymentMode, remarks, referenceNumber } =
         req.body;
 
-      if (!projectId || !amount || !paymentDate) {
+      const numericAmount = Number(amount);
+
+      if (!projectId || !paymentDate || !Number.isFinite(numericAmount)) {
         return res.status(400).json({
           success: false,
           error: "Project ID, amount, and payment date are required",
         });
       }
 
-      if (amount <= 0) {
+      if (numericAmount <= 0) {
         return res.status(400).json({
           success: false,
           error: "Amount must be greater than 0",
@@ -120,7 +122,7 @@ class PaymentController {
 
       const paymentData = {
         projectId,
-        amount,
+        amount: numericAmount,
         paymentDate,
         paymentMode:     paymentMode     || "Cash",
         remarks:         remarks         || "",
@@ -145,19 +147,20 @@ class PaymentController {
     try {
       const { id } = req.params;
       const { amount, paymentDate, paymentMode, remarks, referenceNumber } = req.body;
+      const numericAmount = Number(amount);
 
       if (!id) {
         return res.status(400).json({ success: false, error: "Payment ID is required" });
       }
 
-      if (!amount || !paymentDate) {
+      if (!paymentDate || !Number.isFinite(numericAmount)) {
         return res.status(400).json({
           success: false,
           error: "Amount and payment date are required",
         });
       }
 
-      if (amount <= 0) {
+      if (numericAmount <= 0) {
         return res.status(400).json({
           success: false,
           error: "Amount must be greater than 0",
@@ -165,7 +168,7 @@ class PaymentController {
       }
 
       const paymentData = {
-        amount,
+        amount: numericAmount,
         paymentDate,
         paymentMode:     paymentMode     || "Cash",
         remarks:         remarks         || "",

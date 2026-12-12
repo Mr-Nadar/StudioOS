@@ -88,21 +88,34 @@ export default function CreateProject() {
           required
         />
 
-        <input
-          name="phone"
-          placeholder="Phone"
-          value={form.phone}
-          onChange={handleChange}
-          className="bg-slate-900 p-4 rounded-xl"
-        />
+        <label className="flex flex-col gap-2">
+  <span className="text-sm font-medium">
+    Phone <span className="text-red-500">*</span>
+  </span>
 
-        <input
-          name="email"
-          placeholder="Email"
-          value={form.email}
-          onChange={handleChange}
-          className="bg-slate-900 p-4 rounded-xl"
-        />
+  <input
+    type="tel"
+    name="phone"
+    value={form.phone}
+    onChange={handleChange}
+    className="bg-slate-900 p-4 rounded-xl"
+    required
+  />
+</label>
+
+       <label className="flex flex-col gap-2">
+  <span className="text-sm font-medium">
+    Email
+  </span>
+
+  <input
+    type="email"
+    name="email"
+    value={form.email}
+    onChange={handleChange}
+    className="bg-slate-900 p-4 rounded-xl"
+  />
+</label>
 
         <input
           name="eventType"

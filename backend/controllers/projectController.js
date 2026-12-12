@@ -1,5 +1,5 @@
 const ProjectModel = require("../models/projectModel");
-
+const ClientModel = require("../models/clientModel");
 class ProjectController {
   /**
    * Get all projects with filtering and pagination
@@ -96,55 +96,126 @@ class ProjectController {
   /**
    * Create a new project
    */
-  static async createProject(req, res) {
-    try {
-      const {
-        projectName, clientName, phone, email, address,
-        eventType, location, startDate, endDate,
-        totalAmount, advance = 0, status = "Upcoming", notes = "",
-      } = req.body;
+ static async createProject(req, res) {
+  try {
 
-      if (!projectName || !clientName || !totalAmount) {
-        return res.status(400).json({
-          success: false,
-          error: "Project name, client name, and total amount are required",
-        });
-      }
+    const {
+      projectName,
+      clientName,
+      phone,
+      email,
+      address,
+      eventType,
+      location,
+      startDate,
+      endDate,
+      totalAmount,
+      advance = 0,
+      status = "Upcoming",
+      notes = "",
+    } = req.body;
 
-      if (totalAmount <= 0) {
-        return res.status(400).json({
-          success: false,
-          error: "Total amount must be greater than 0",
-        });
-      }
-
-      const projectData = {
-        projectName,
-        clientName,
-        phone:      phone      || "",
-        email:      email      || "",
-        address:    address    || "",
-        eventType:  eventType  || "General",
-        location:   location   || "",
-        startDate:  startDate  || new Date().toISOString().split("T")[0],
-        endDate:    endDate    || "",
-        totalAmount,
-        advance:    advance || 0,
-        balance:    totalAmount - (advance || 0),
-        status,
-        notes,
-      };
-
-      const project = await ProjectModel.createProject(projectData);
-      res.status(201).json({
-        success: true,
-        message: "Project created successfully",
-        data: project,
+    if (
+      !projectName ||
+      !clientName ||
+      !phone ||
+      !email ||
+      !totalAmount
+    ) {
+      return res.status(400).json({
+        success: false,
+        error:
+          "Project Name, Client Name, Phone, Email and Total Amount are required.",
       });
-    } catch (err) {
-      res.status(500).json({ success: false, error: err.message });
     }
+
+    const balance = Number(totalAmount) - Number(advance);
+
+    const projectData = {
+      projectName,
+      clientName,
+      phone,
+      email,
+      address: address || "",
+      eventType: eventType || "General",
+      location: location || "",
+      startDate: startDate || new Date().toISOString().split("T")[0],
+      endDate: endDate || "",
+      totalAmount: Number(totalAmount),
+      advance: Number(advance),
+      balance,
+      status,
+      notes,
+    };
+
+    // -------------------------
+    // Create Project
+    // -------------------------
+
+    const project = await ProjectModel.createProject(projectData);
+
+    // -------------------------
+    // Sync Client
+    // -------------------------
+
+    const { clients } = await ClientModel.getAllClients(1000, 0);
+
+    let existingClient = null;
+
+    existingClient = clients.find(
+      (client) =>
+        client.email === email || client.phone === phone
+    );
+
+    if (!existingClient) {
+
+      await ClientModel.createClient({
+        name: clientName,
+        phone,
+        email,
+        address,
+
+        totalProjects: 1,
+        totalRevenue: Number(totalAmount),
+        pendingAmount: balance,
+
+        status: "Active",
+      });
+
+    } else {
+
+      await ClientModel.updateClient(existingClient._id, {
+        totalProjects:
+          existingClient.totalProjects + 1,
+
+        totalRevenue:
+          existingClient.totalRevenue +
+          Number(totalAmount),
+
+        pendingAmount:
+          existingClient.pendingAmount +
+          balance,
+      });
+
+    }
+
+    res.status(201).json({
+      success: true,
+      message: "Project Created Successfully",
+      data: project,
+    });
+
+  } catch (err) {
+
+    console.error(err);
+
+    res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+
   }
+}
 
   /**
    * Update a project

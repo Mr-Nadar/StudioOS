@@ -4,6 +4,9 @@ require("../models/clientModel");
 require("../models/projectModel");
 require("../models/eventModel");
 require("../models/paymentModel");
+const Employee = require("../models/employeeModel");
+const Task = require("../models/taskModel");
+const Expense = require("../models/expenseModel");
 
 const Client = mongoose.model("Client");
 const Project = mongoose.model("Project");
@@ -14,10 +17,19 @@ const clientsData = require("./clients");
 const projectsData = require("./projects");
 const eventsData = require("./events");
 const paymentsData = require("./payments");
+const employeesData = require("./employees");
+const tasksData = require("./tasks");
+const expensesData = require("./expenses");
+
+function daysFromToday(n) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.toISOString().split("T")[0];
+}
 
 async function seedData() {
   try {
-    const dbName = "studioos";
+    const dbName = "studioOs"; // must match config/db.js
     const mongoUri = process.env.MONGODB_URI;
 
     if (!mongoUri) {
@@ -25,9 +37,9 @@ async function seedData() {
       process.exit(1);
     }
 
-    console.log(`⏳ Connecting to MongoDB at ${mongoUri}/${dbName}...`);
+    console.log(`⏳ Connecting to MongoDB database "${dbName}"...`);
     await mongoose.connect(mongoUri, {
-      dbName: "studioos",
+      dbName,
     });
     console.log("✅ MongoDB Connected");
 
@@ -37,6 +49,9 @@ async function seedData() {
       Project.deleteMany({}),
       Event.deleteMany({}),
       Payment.deleteMany({}),
+      Employee.deleteMany({}),
+      Task.deleteMany({}),
+      Expense.deleteMany({}),
     ]);
     console.log("✅ Data cleared");
 
@@ -79,6 +94,34 @@ async function seedData() {
     // Create payments one by one to trigger any advance/balance calculation logic if using `createPayment`
     // Wait, since we are seeding dummy data directly with balance/advance pre-calculated in projects, insertMany is fine.
     await Payment.insertMany(paymentsWithProjectRef);
+
+    console.log("🌱 Seeding Employees...");
+    const employees = await Employee.insertMany(employeesData);
+    const employeeMap = {};
+    employees.forEach((e) => {
+      employeeMap[e.name] = e._id;
+    });
+
+    console.log("🌱 Seeding Tasks...");
+    await Task.insertMany(
+      tasksData.map(({ projectName, assignee, dueInDays, ...t }) => ({
+        ...t,
+        projectId: projectName ? projectMap[projectName] || null : null,
+        assignedTo: assignee ? employeeMap[assignee] || null : null,
+        dueDate: daysFromToday(dueInDays),
+        completedAt: t.status === "Done" ? daysFromToday(dueInDays) : "",
+      }))
+    );
+
+    console.log("🌱 Seeding Expenses...");
+    await Expense.insertMany(
+      expensesData.map(({ projectName, employee, daysAgo, ...e }) => ({
+        ...e,
+        projectId: projectName ? projectMap[projectName] || null : null,
+        employeeId: employee ? employeeMap[employee] || null : null,
+        expenseDate: daysFromToday(-daysAgo),
+      }))
+    );
 
     console.log("🎉 All dummy data seeded successfully!");
     process.exit(0);

@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import {
   TrendingUp, Clock, AlertCircle, Users,
-  DollarSign, FileText, ArrowRight,
+  DollarSign, FileText, ArrowRight, AlertTriangle, ListChecks, PiggyBank,
 } from "lucide-react";
+import { DueLabel } from "../../components/tasks/TaskBoard";
+import { inr } from "../../utils/format";
 import DashboardService from "../../services/dashboardService";
 
 function StatCard({ label, value, sub, icon: Icon, color }) {
@@ -141,6 +144,61 @@ export default function Dashboard() {
         />
       </div>
 
+      {/* Deadlines & money this month */}
+      <div className="content-grid">
+        <div className="card">
+          <div className="card-header">
+            <span className="card-title">
+              <ListChecks size={16} style={{ color: "#f87171" }} />
+              Deadlines
+              {(overview?.deadlines?.stats?.overdue ?? 0) > 0 && (
+                <span className="badge badge-red"><AlertTriangle size={11} style={{ marginRight: 4 }} />{overview.deadlines.stats.overdue} overdue</span>
+              )}
+            </span>
+            <Link to="/tasks" className="btn btn-ghost btn-sm">All tasks <ArrowRight size={12} /></Link>
+          </div>
+          <div className="list-items">
+            {[...(overview?.deadlines?.overdue || []), ...(overview?.deadlines?.week || [])].slice(0, 7).map((t) => (
+              <div key={t._id} className="list-item" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{t.title}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    {t.assignedTo?.name || "Unassigned"}{t.projectId ? ` · ${t.projectId.projectName}` : ""}
+                  </div>
+                </div>
+                <DueLabel task={t} />
+              </div>
+            ))}
+            {!(overview?.deadlines?.overdue?.length || overview?.deadlines?.week?.length) && (
+              <EmptyRow msg="Nothing due in the next 7 days ✅" />
+            )}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <span className="card-title">
+              <PiggyBank size={16} style={{ color: "#4ade80" }} />
+              This Month
+            </span>
+            <Link to="/finance" className="btn btn-ghost btn-sm">Finance <ArrowRight size={12} /></Link>
+          </div>
+          <div className="list-items">
+            {[
+              ["Collected from clients", overview?.finance?.income, "#4ade80"],
+              ["Expenses & salaries", overview?.finance?.expense, "#facc15"],
+              ["Net profit", overview?.finance?.profit, (overview?.finance?.profit ?? 0) < 0 ? "#f87171" : "#60a5fa"],
+              ["Still to collect (all projects)", overview?.finance?.receivables, "#c084fc"],
+            ].map(([label, value, color]) => (
+              <div key={label} className="list-item" style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{label}</span>
+                <span style={{ fontWeight: 700, color }}>{inr(value)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Content grid — top row */}
       <div className="content-grid">
 
@@ -151,9 +209,9 @@ export default function Dashboard() {
               <TrendingUp size={16} style={{ color: "#60a5fa" }} />
               Recent Projects
             </span>
-            <a href="/projects" className="btn btn-ghost btn-sm">
+            <Link to="/projects" className="btn btn-ghost btn-sm">
               View all <ArrowRight size={12} />
-            </a>
+            </Link>
           </div>
 
           <div className="list-items">
@@ -221,9 +279,9 @@ export default function Dashboard() {
               <Clock size={16} style={{ color: "#22d3ee" }} />
               Upcoming Events
             </span>
-            <a href="/calendar" className="btn btn-ghost btn-sm">
+            <Link to="/calendar" className="btn btn-ghost btn-sm">
               View all <ArrowRight size={12} />
-            </a>
+            </Link>
           </div>
 
           <div className="list-items">
@@ -253,9 +311,9 @@ export default function Dashboard() {
               <Users size={16} style={{ color: "#c084fc" }} />
               Active Clients
             </span>
-            <a href="/clients" className="btn btn-ghost btn-sm">
+            <Link to="/clients" className="btn btn-ghost btn-sm">
               View all <ArrowRight size={12} />
-            </a>
+            </Link>
           </div>
 
           <div className="list-items">

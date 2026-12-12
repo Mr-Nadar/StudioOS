@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { searchRegex } = require("../utils/helpers");
 
 const eventSchema = new mongoose.Schema(
   {
@@ -59,7 +60,7 @@ class EventModel {
   }
 
   static async searchEvents(searchTerm, projectId = null) {
-    const regex = new RegExp(searchTerm, "i");
+    const regex = searchRegex(searchTerm);
     const filter = {
       $or: [
         { eventName:    regex },
@@ -115,11 +116,11 @@ class EventModel {
     if (equipmentRequired !== undefined) updateFields.equipmentRequired = equipmentRequired;
     if (notes             !== undefined) updateFields.notes             = notes;
 
-    return Event.findByIdAndUpdate(id, updateFields, { new: true, runValidators: true });
+    return Event.findByIdAndUpdate(id, updateFields, { returnDocument: "after", runValidators: true });
   }
 
   static async updateEventStatus(id, status) {
-    return Event.findByIdAndUpdate(id, { status }, { new: true });
+    return Event.findByIdAndUpdate(id, { status }, { returnDocument: "after" });
   }
 
   static async deleteEvent(id) {

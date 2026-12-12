@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { searchRegex } = require("../utils/helpers");
 
 const projectSchema = new mongoose.Schema(
   {
@@ -58,7 +59,7 @@ class ProjectModel {
   }
 
   static async searchProjects(searchTerm, limit = 50, offset = 0) {
-    const regex = new RegExp(searchTerm, "i");
+    const regex = searchRegex(searchTerm);
     return Project.find({
       $or: [
         { projectName: regex },
@@ -87,12 +88,12 @@ class ProjectModel {
     // Fetch current advance to recalculate balance
     const existing = await Project.findById(id);
     if (!existing) return null;
-    const advance = existing.advance || 0;
-    const balance = totalAmount - advance;
+    const advance = Number(existing.advance || 0);
+    const balance = Math.max(Number(totalAmount) - advance, 0);
     return Project.findByIdAndUpdate(
       id,
       { ...projectData, balance },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
   }
 
@@ -100,8 +101,15 @@ class ProjectModel {
     // Cascade — remove related payments and events
     const Payment = mongoose.model("Payment");
     const Event   = mongoose.model("Event");
-    await Payment.deleteMany({ projectId: id });
-    await Event.deleteMany({ projectId: id });
+    const Task    = require("./taskModel");
+    const Expense = require("./expenseModel");
+    await Promise.all([
+      Payment.deleteMany({ projectId: id }),
+      Event.deleteMany({ projectId: id }),
+      Task.deleteMany({ projectId: id }),
+      // Expenses are real money spent — keep them, just unlink the project
+      Expense.updateMany({ projectId: id }, { projectId: null }),
+    ]);
     await Project.findByIdAndDelete(id);
     return { success: true, id };
   }
@@ -153,7 +161,7 @@ class ProjectModel {
     const project = await Project.findByIdAndUpdate(
       id,
       { status },
-      { new: true }
+      { returnDocument: "after" }
     );
     return project;
   }
@@ -176,7 +184,6 @@ class ProjectModel {
 
     project.payments = payments;
     project.events   = events;
-    project.notes    = [];
     return project;
   }
 }

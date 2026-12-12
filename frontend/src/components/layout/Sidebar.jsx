@@ -7,17 +7,29 @@ import {
   Calendar,
   BarChart3,
   Settings,
+  ListChecks,
+  UserCog,
+  PiggyBank,
+  PartyPopper,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
 const menu = [
   { title: "Dashboard", path: "/",          icon: LayoutDashboard },
+  { section: "Work" },
   { title: "Projects",  path: "/projects",  icon: FolderOpen },
   { title: "Clients",   path: "/clients",   icon: Users },
-  { title: "Payments",  path: "/payments",  icon: Wallet },
-  { title: "Editing",   path: "/editing",   icon: Film },
+  { title: "Events",    path: "/events",    icon: PartyPopper },
   { title: "Calendar",  path: "/calendar",  icon: Calendar },
+  { section: "Team" },
+  { title: "Tasks",     path: "/tasks",     icon: ListChecks },
+  { title: "Editing",   path: "/editing",   icon: Film },
+  { title: "Team",      path: "/team",      icon: UserCog },
+  { section: "Money" },
+  { title: "Payments",  path: "/payments",  icon: Wallet },
+  { title: "Finance",   path: "/finance",   icon: PiggyBank },
   { title: "Reports",   path: "/reports",   icon: BarChart3 },
+  { section: "" },
   { title: "Settings",  path: "/settings",  icon: Settings },
 ];
 
@@ -31,7 +43,10 @@ export default function Sidebar() {
       </div>
 
       <nav className="sidebar-nav">
-        {menu.map((item) => {
+        {menu.map((item, i) => {
+          if (item.section !== undefined) {
+            return <div key={`s${i}`} className="nav-section">{item.section}</div>;
+          }
           const Icon = item.icon;
           return (
             <NavLink

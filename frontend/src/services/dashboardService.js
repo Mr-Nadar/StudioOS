@@ -2,6 +2,8 @@ import ProjectService from "./projectService";
 import PaymentService from "./paymentService";
 import ClientService from "./clientService";
 import EventService from "./eventService";
+import TaskService from "./taskService";
+import FinanceService from "./financeService";
 
 class DashboardService {
   static async getDashboardStats() {
@@ -15,7 +17,7 @@ class DashboardService {
 
       return {
         projects: projectStats.data || {},
-        payments: paymentStats.data || {},
+        payments: paymentStats.data?.overview || {},
         clients: clientStats.data || {},
         events: eventStats.data || {},
       };
@@ -72,23 +74,36 @@ class DashboardService {
     }
   }
 
+  static async getDeadlines() {
+    const [overdue, week, stats] = await Promise.all([
+      TaskService.list({ due: "overdue", limit: 10 }),
+      TaskService.list({ due: "week", status: "open", limit: 10 }),
+      TaskService.stats(),
+    ]);
+    return { overdue: overdue.data || [], week: week.data || [], stats: stats.data || {} };
+  }
+
   static async getDashboardOverview() {
     try {
-      const [stats, recentProjects, pendingPayments, upcomingEvents, activeClients] =
-        await Promise.all([
+      const [stats, recentProjects, pendingPayments, upcomingEvents, activeClients, deadlines, finance] =
+        await Promise.allSettled([
           DashboardService.getDashboardStats(),
           DashboardService.getRecentProjects(),
           DashboardService.getPendingPayments(),
           DashboardService.getUpcomingEvents(),
           DashboardService.getActiveClients(),
+          DashboardService.getDeadlines(),
+          FinanceService.summary(),
         ]);
 
       return {
-        stats,
-        recentProjects,
-        pendingPayments,
-        upcomingEvents,
-        activeClients,
+        stats: stats.status === "fulfilled" ? stats.value : {},
+        recentProjects: recentProjects.status === "fulfilled" ? recentProjects.value : [],
+        pendingPayments: pendingPayments.status === "fulfilled" ? pendingPayments.value : [],
+        upcomingEvents: upcomingEvents.status === "fulfilled" ? upcomingEvents.value : [],
+        activeClients: activeClients.status === "fulfilled" ? activeClients.value : [],
+        deadlines: deadlines.status === "fulfilled" ? deadlines.value : { overdue: [], week: [], stats: {} },
+        finance: finance.status === "fulfilled" ? finance.value.data : null,
       };
     } catch (error) {
       console.error("Error fetching dashboard overview:", error);

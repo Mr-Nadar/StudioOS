@@ -39,13 +39,14 @@ export default function Payments() {
     try {
       setLoading(true);
       const res = await PaymentService.getAllPayments();
-      setPayments(res.data || []); setError(null);
+      setPayments(res.data || []);
+      setError(null);
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
   };
 
   const fetchStats    = async () => {
-    try { const r = await PaymentService.getPaymentStats(); setStats(r.data?.overview || r.data || null); }
+    try { const r = await PaymentService.getPaymentStats(); setStats(r.data?.overview || null); }
     catch (e) { console.error(e); }
   };
   const fetchProjects = async () => {
@@ -75,7 +76,7 @@ export default function Payments() {
   };
 
   const handleEdit = (p) => {
-    setFormData({ projectId: p.projectId, amount: p.amount, paymentDate: p.paymentDate,
+    setFormData({ projectId: p.projectId?._id || p.projectId, amount: p.amount, paymentDate: p.paymentDate,
       paymentMode: p.paymentMode, remarks: p.remarks, referenceNumber: p.referenceNumber });
     setEditingId(p._id || p.id); setShowForm(true);
   };
@@ -213,8 +214,8 @@ export default function Payments() {
                   payments.map((p) => (
                     <tr key={p._id || p.id}>
                       <td>
-                        <div style={{ fontWeight:600, fontSize:14 }}>{p.projectName || "Project"}</div>
-                        <div style={{ fontSize:12, color:"var(--text-muted)" }}>{p.clientName || ""}</div>
+                        <div style={{ fontWeight:600, fontSize:14 }}>{p.projectId?.projectName || p.projectName || "Project"}</div>
+                        <div style={{ fontSize:12, color:"var(--text-muted)" }}>{p.projectId?.clientName || p.clientName || ""}</div>
                       </td>
                       <td style={{ color:"#4ade80", fontWeight:700 }}>₹{Number(p.amount).toLocaleString()}</td>
                       <td style={{ color:"var(--text-secondary)", fontSize:13 }}>{p.paymentDate}</td>

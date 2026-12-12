@@ -1,10 +1,16 @@
 const mongoose = require("mongoose");
+const { searchRegex } = require("../utils/helpers");
+require("./projectModel");
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 const clientSchema = new mongoose.Schema(
   {
     name:          { type: String, required: true, trim: true },
     phone:         { type: String, required: true },
-    email:         { type: String, required: true },
+    email:         { type: String, default: "" },
     address:       { type: String, default: "" },
     gst:           { type: String, default: "" },
     totalProjects: { type: Number, default: 0 },
@@ -54,7 +60,7 @@ class ClientModel {
   }
 
   static async searchClients(searchTerm) {
-    const regex = new RegExp(searchTerm, "i");
+    const regex = searchRegex(searchTerm);
     return Client.find({
       $or: [
         { name:    regex },
@@ -74,7 +80,27 @@ class ClientModel {
   static async getClientWithProjects(id) {
     const client = await Client.findById(id).lean();
     if (!client) return null;
-    return { ...client, projects: [] };
+
+    const Project = mongoose.model("Project");
+    const query = [];
+
+    if (client.name) {
+      query.push({ clientName: new RegExp(`^${escapeRegExp(client.name)}$`, "i") });
+    }
+
+    if (client.email) {
+      query.push({ email: client.email });
+    }
+
+    if (client.phone) {
+      query.push({ phone: client.phone });
+    }
+
+    const projects = query.length > 0
+      ? await Project.find({ $or: query }).sort({ createdAt: -1 }).lean()
+      : [];
+
+    return { ...client, projects };
   }
 
   static async createClient(data) {
@@ -115,11 +141,11 @@ class ClientModel {
     if (zipCode       !== undefined) updateFields.zipCode       = zipCode;
     if (notes         !== undefined) updateFields.notes         = notes;
 
-    return Client.findByIdAndUpdate(id, updateFields, { new: true, runValidators: true });
+    return Client.findByIdAndUpdate(id, updateFields, { returnDocument: "after", runValidators: true });
   }
 
   static async updateClientStatus(id, status) {
-    return Client.findByIdAndUpdate(id, { status }, { new: true });
+    return Client.findByIdAndUpdate(id, { status }, { returnDocument: "after" });
   }
 
   static async deleteClient(id) {
